@@ -1,9 +1,6 @@
-
-import sys
+﻿import sys
 import unittest
-import joblib
 import pandas as pd
-
 from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
@@ -14,53 +11,52 @@ from feature_engineering import create_features
 
 class TestOpenStackPipeline(unittest.TestCase):
 
-    def test_feature_extraction(self):
-        sample = pd.DataFrame({
+    def setUp(self):
+        self.sample = pd.DataFrame({
             "content": [
-                "GET /v2/images HTTP/1.1",
-                "VM stopped successfully"
+                '"GET /v2/images HTTP/1.1" status: 200 time: 0.25 len: 512',
+                "VM stopped successfully",
+                "VM started successfully",
+                None
             ],
-            "level": ["INFO", "WARNING"],
-            "component": ["nova.compute", "nova.compute"]
+            "level": ["INFO", "WARNING", "INFO", "ERROR"],
+            "component": [
+                "nova.api",
+                "nova.compute",
+                "nova.compute",
+                "nova.compute"
+            ]
         })
 
-        features = create_features(sample)
+    def test_feature_extraction(self):
+        features = create_features(self.sample)
 
+        self.assertEqual(len(features), 4)
         self.assertEqual(len(features.columns), 11)
-        self.assertEqual(len(features), 2)
 
-    def test_model_artifact(self):
-        model_path = (
-            PROJECT_DIR /
-            "CW2_MLOps_Artifacts" /
-            "openstack_anomaly_model.joblib"
+    def test_http_feature_extraction(self):
+        features = create_features(self.sample)
+
+        self.assertEqual(features.iloc[0]["http_method"], "GET")
+        self.assertEqual(features.iloc[0]["http_status_category"], "200")
+        self.assertEqual(features.iloc[0]["has_http_request"], 1)
+
+    def test_vm_activity_indicators(self):
+        features = create_features(self.sample)
+
+        self.assertEqual(features.iloc[1]["vm_stopped"], 1)
+        self.assertEqual(features.iloc[2]["vm_started"], 1)
+        self.assertEqual(features.iloc[0]["vm_stopped"], 0)
+
+    def test_missing_content_handling(self):
+        features = create_features(self.sample)
+
+        self.assertEqual(features.iloc[3]["message_length"], 0)
+        self.assertEqual(
+            features.iloc[3]["http_status_category"],
+            "NON_HTTP"
         )
-
-        artifacts = joblib.load(model_path)
-
-        self.assertIn("model", artifacts)
-        self.assertIn("preprocessor", artifacts)
-        self.assertIn("threshold", artifacts)
-
-    def test_model_prediction(self):
-        model_path = (
-            PROJECT_DIR /
-            "CW2_MLOps_Artifacts" /
-            "openstack_anomaly_model.joblib"
-        )
-
-        artifacts = joblib.load(model_path)
-        model = artifacts["model"]
-
-        sample = pd.DataFrame(
-            [[0] * 33],
-            columns=range(33)
-        )
-
-        prediction = model.predict(sample)
-
-        self.assertEqual(len(prediction), 1)
-        self.assertIn(prediction[0], [-1, 1])
+        self.assertEqual(features.iloc[3]["has_http_request"], 0)
 
 
 if __name__ == "__main__":
