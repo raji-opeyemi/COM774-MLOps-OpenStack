@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.azure/
+azure_results/
+azure_model_output/
+*.joblib

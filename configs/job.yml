@@ -1,0 +1,31 @@
+
+$schema: https://azuremlschemas.azureedge.net/latest/commandJob.schema.json
+
+type: command
+experiment_name: openstack-anomaly-detection
+display_name: openstack-isolation-forest-v1
+
+code: ..
+
+command: >-
+  python src/train.py
+  --data_dir ${{inputs.training_data}}
+  --artifact_dir ${{outputs.model_output}}
+
+inputs:
+  training_data:
+    type: uri_folder
+    path: azureml:openstack-logs:1
+
+outputs:
+  model_output:
+    type: uri_folder
+    mode: rw_mount
+
+environment:
+  image: mcr.microsoft.com/azureml/openmpi4.1.0-ubuntu22.04:latest
+  conda_file: ../environment.yml
+
+compute: azureml:com774-cw2
+
+description: Train and evaluate the OpenStack Isolation Forest anomaly detection pipeline.
